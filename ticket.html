@@ -16,12 +16,14 @@
   input, select, textarea { width: 100%; padding: 14px; font-size: 1rem; background: #161616; color: #fff; border: 2px solid #2a2a2a; border-radius: 10px; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: #e10600; }
   textarea { min-height: 100px; }
+  .nota { color: #aaa; font-size: 0.85rem; margin-top: 6px; }
   button { width: 100%; margin-top: 24px; padding: 16px; font-size: 1.1rem; font-weight: bold; background: #e10600; color: #fff; border: none; border-radius: 12px; }
   button:disabled { opacity: 0.6; }
   #resultado { display: none; text-align: center; padding: 24px 16px; }
   #resultado .numero { font-size: 2rem; color: #e10600; font-weight: bold; margin: 12px 0; }
   #resultado a { display: block; margin-top: 14px; padding: 14px; border-radius: 12px; background: #161616; border: 2px solid #e10600; color: #fff; text-decoration: none; font-weight: bold; }
   #error { color: #ff6b6b; margin-top: 12px; text-align: center; }
+  #bloqueDireccion { display: none; }
 </style>
 </head>
 <body>
@@ -46,14 +48,17 @@
       <option value="A domicilio">A domicilio</option>
     </select>
 
-    <label for="fecha">Fecha para tu cita</label>
+    <div id="bloqueDireccion">
+      <label for="direccion">Dirección de la visita</label>
+      <textarea id="direccion" placeholder="Ej: 5a avenida 10-20, zona 3, Villa Nueva. Casa blanca con portón negro"></textarea>
+    </div>
+
+    <label for="fecha">Fecha de tu cita</label>
     <input id="fecha" type="date">
 
-    <label for="hora">Hora preferida</label>
-    <select id="hora">
-      <option>Mañana (8:00 a 12:00)</option>
-      <option>Tarde (13:00 a 17:00)</option>
-    </select>
+    <label for="hora">Hora exacta de tu cita</label>
+    <input id="hora" type="time" min="08:00" max="18:00" step="900">
+    <p class="nota">Atendemos todos los días, de 8:00 a 18:00.</p>
 
     <button id="enviar">Enviar ticket</button>
     <p id="error"></p>
@@ -80,13 +85,25 @@
   document.getElementById('titulo').textContent = nombresTipo[tipo] || 'Crear ticket';
   document.getElementById('fecha').min = new Date().toISOString().split('T')[0];
 
+  document.getElementById('modalidad').addEventListener('change', function () {
+    document.getElementById('bloqueDireccion').style.display = this.value === 'A domicilio' ? 'block' : 'none';
+  });
+
   document.getElementById('enviar').addEventListener('click', async function () {
     var boton = this;
     var err = document.getElementById('error');
     err.textContent = '';
     var nombre = document.getElementById('nombre').value.trim();
     var telefono = document.getElementById('telefono').value.trim();
+    var modalidad = document.getElementById('modalidad').value;
+    var direccion = document.getElementById('direccion').value.trim();
+    var fecha = document.getElementById('fecha').value;
+    var hora = document.getElementById('hora').value;
+
     if (!nombre || !telefono) { err.textContent = 'Escribe tu nombre y teléfono.'; return; }
+    if (modalidad === 'A domicilio' && !direccion) { err.textContent = 'Escribe la dirección de la visita.'; return; }
+    if (!fecha || !hora) { err.textContent = 'Elige la fecha y la hora de tu cita.'; return; }
+    if (hora < '08:00' || hora > '18:00') { err.textContent = 'Atendemos de 8:00 a 18:00. Elige una hora dentro de ese horario.'; return; }
 
     var numero = 'TS-' + Math.floor(10000 + Math.random() * 90000);
     var datos = {
@@ -95,9 +112,10 @@
       nombre: nombre,
       telefono: telefono,
       problema: document.getElementById('problema').value.trim(),
-      modalidad: document.getElementById('modalidad').value,
-      fecha_cita: document.getElementById('fecha').value || null,
-      hora_cita: document.getElementById('hora').value
+      modalidad: modalidad,
+      direccion: modalidad === 'A domicilio' ? direccion : null,
+      fecha_cita: fecha,
+      hora_cita: hora
     };
 
     boton.disabled = true;
@@ -117,7 +135,7 @@
       document.getElementById('formulario').style.display = 'none';
       document.getElementById('resultado').style.display = 'block';
       document.getElementById('numTicket').textContent = numero;
-      var msg = 'Hola Técnico Solutions, soy ' + nombre + '. Mi ticket es ' + numero + ' (' + datos.tipo + ').';
+      var msg = 'Hola Técnico Solutions, soy ' + nombre + '. Mi ticket es ' + numero + ' (' + datos.tipo + '), cita el ' + fecha + ' a las ' + hora + '.';
       document.getElementById('linkWhats').href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(msg);
     } catch (e) {
       err.textContent = 'No se pudo enviar. Revisa tu conexión e intenta de nuevo.';
