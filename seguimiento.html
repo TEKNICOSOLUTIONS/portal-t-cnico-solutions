@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estado de mi ticket | Técnico Solutions</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; background: #0a0a0a; color: #fff; min-height: 100vh; }
+  header { text-align: center; padding: 28px 20px 18px; background: #1a1a1a; border-bottom: 3px solid #e10600; }
+  header h1 { font-size: 1.5rem; }
+  header h1 span { color: #e10600; }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+  a.volver { color: #aaa; text-decoration: none; display: inline-block; margin-bottom: 14px; }
+  label { display: block; margin: 16px 0 6px; font-weight: bold; }
+  input { width: 100%; padding: 14px; font-size: 1rem; background: #161616; color: #fff; border: 2px solid #2a2a2a; border-radius: 10px; }
+  input:focus { outline: none; border-color: #e10600; }
+  button { width: 100%; margin-top: 24px; padding: 16px; font-size: 1.1rem; font-weight: bold; background: #e10600; color: #fff; border: none; border-radius: 12px; }
+  button:disabled { opacity: 0.6; }
+  #resultado { display: none; margin-top: 24px; padding: 20px; background: #161616; border: 2px solid #e10600; border-radius: 14px; text-align: center; }
+  #resultado .estado { font-size: 1.6rem; font-weight: bold; color: #e10600; margin: 10px 0; }
+  #resultado p { color: #ccc; margin-top: 6px; }
+  #error { color: #ff6b6b; margin-top: 14px; text-align: center; }
+  .whats { display: block; margin-top: 20px; padding: 14px; border-radius: 12px; background: #161616; border: 2px solid #e10600; color: #fff; text-decoration: none; font-weight: bold; text-align: center; }
+</style>
+</head>
+<body>
+<header><h1>TÉCNICO <span>SOLUTIONS</span></h1></header>
+<main>
+  <a class="volver" href="index.html">← Volver al inicio</a>
+  <h2>Estado de mi ticket</h2>
+
+  <label for="numero">Número de ticket</label>
+  <input id="numero" type="text" placeholder="Ej: TS-12345" autocapitalize="characters">
+
+  <label for="telefono">Teléfono con el que lo creaste</label>
+  <input id="telefono" type="tel" placeholder="Ej: 5555 1234">
+
+  <button id="buscar">Consultar</button>
+  <p id="error"></p>
+
+  <div id="resultado">
+    <p>Ticket</p>
+    <div id="rNumero" style="font-weight:bold;font-size:1.2rem"></div>
+    <p id="rTipo"></p>
+    <div class="estado" id="rEstado"></div>
+    <p id="rFecha"></p>
+  </div>
+
+  <a class="whats" href="https://wa.me/50236926918?text=Hola%20T%C3%A9cnico%20Solutions%2C%20tengo%20una%20consulta%20sobre%20mi%20ticket">💬 Escribirnos por WhatsApp</a>
+</main>
+
+<script>
+  var SUPABASE_URL = 'https://iofqxyvfggsiwtehjubi.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_PtWY3mlE8nYByRFapI_z4g_PTOCXfWB';
+
+  document.getElementById('buscar').addEventListener('click', async function () {
+    var boton = this;
+    var err = document.getElementById('error');
+    var res = document.getElementById('resultado');
+    err.textContent = '';
+    res.style.display = 'none';
+
+    var numero = document.getElementById('numero').value.trim().toUpperCase();
+    var telefono = document.getElementById('telefono').value.trim();
+    if (!numero || !telefono) { err.textContent = 'Escribe tu número de ticket y tu teléfono.'; return; }
+
+    boton.disabled = true;
+    boton.textContent = 'Consultando...';
+    try {
+      var r = await fetch(SUPABASE_URL + '/rest/v1/rpc/consultar_ticket', {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ num: numero, tel: telefono })
+      });
+      if (!r.ok) throw new Error('Error ' + r.status);
+      var datos = await r.json();
+      if (!datos.length) {
+        err.textContent = 'No encontramos ese ticket. Revisa el número y el teléfono.';
+      } else {
+        var t = datos[0];
+        document.getElementById('rNumero').textContent = t.numero;
+        document.getElementById('rTipo').textContent = t.tipo;
+        document.getElementById('rEstado').textContent = t.estado;
+        document.getElementById('rFecha').textContent = 'Creado el ' + new Date(t.creado).toLocaleDateString('es-GT');
+        res.style.display = 'block';
+      }
+    } catch (e) {
+      err.textContent = 'No se pudo consultar. Intenta de nuevo en un momento.';
+    }
+    boton.disabled = false;
+    boton.textContent = 'Consultar';
+  });
+</script>
+</body>
+</html>
