@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Panel | Técnico Solutions</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; background: #0a0a0a; color: #fff; min-height: 100vh; }
+  header { text-align: center; padding: 22px 20px 14px; background: #1a1a1a; border-bottom: 3px solid #e10600; }
+  header h1 { font-size: 1.4rem; }
+  header h1 span { color: #e10600; }
+  main { max-width: 760px; margin: 0 auto; padding: 18px 14px 40px; }
+  label { display: block; margin: 14px 0 6px; font-weight: bold; }
+  input, select { width: 100%; padding: 13px; font-size: 1rem; background: #161616; color: #fff; border: 2px solid #2a2a2a; border-radius: 10px; }
+  input:focus, select:focus { outline: none; border-color: #e10600; }
+  button { padding: 13px 18px; font-size: 1rem; font-weight: bold; background: #e10600; color: #fff; border: none; border-radius: 10px; }
+  button.ancho { width: 100%; margin-top: 20px; }
+  button.gris { background: #2a2a2a; }
+  #error { color: #ff6b6b; margin-top: 12px; text-align: center; }
+  #panel { display: none; }
+  .barra { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .barra select { flex: 1; }
+  .tarjeta { background: #161616; border: 2px solid #2a2a2a; border-left: 6px solid #e10600; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .tarjeta .num { font-weight: bold; font-size: 1.1rem; color: #e10600; }
+  .tarjeta p { margin-top: 5px; color: #ddd; font-size: 0.95rem; }
+  .tarjeta .etiqueta { color: #999; }
+  .tarjeta select { margin-top: 10px; }
+  .tarjeta a { color: #fff; }
+  #vacio { text-align: center; color: #999; margin-top: 30px; }
+</style>
+</head>
+<body>
+<header><h1>TÉCNICO <span>SOLUTIONS</span> · Panel</h1></header>
+<main>
+  <div id="login">
+    <h2>Entrar</h2>
+    <label for="correo">Correo</label>
+    <input id="correo" type="email" autocomplete="username">
+    <label for="clave">Contraseña</label>
+    <input id="clave" type="password" autocomplete="current-password">
+    <button class="ancho" id="entrar">Entrar</button>
+    <p id="error"></p>
+  </div>
+
+  <div id="panel">
+    <div class="barra">
+      <select id="filtro">
+        <option value="">Todos los estados</option>
+        <option>Recibido</option>
+        <option>En revisión</option>
+        <option>Listo</option>
+      </select>
+      <button id="recargar">Actualizar</button>
+      <button class="gris" id="salir">Salir</button>
+    </div>
+    <div id="lista"></div>
+    <p id="vacio"></p>
+  </div>
+</main>
+
+<script>
+  var SUPABASE_URL = 'https://iofqxyvfggsiwtehjubi.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_PtWY3mlE8nYByRFapI_z4g_PTOCXfWB';
+  var token = null;
+  var ESTADOS = ['Recibido', 'En revisión', 'Listo'];
+
+  function cabeceras(extra) {
+    var h = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + (token || SUPABASE_KEY), 'Content-Type': 'application/json' };
+    for (var k in (extra || {})) h[k] = extra[k];
+    return h;
+  }
+
+  function esc(t) {
+    var d = document.createElement('div');
+    d.textContent = (t === null || t === undefined) ? '' : t;
+    return d.innerHTML;
+  }
+
+  document.getElementById('entrar').addEventListener('click', async function () {
+    var err = document.getElementById('error');
+    err.textContent = '';
+    var correo = document.getElementById('correo').value.trim();
+    var clave = document.getElementById('clave').value;
+    if (!correo || !clave) { err.textContent = 'Escribe tu correo y contraseña.'; return; }
+    try {
+      var r = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+        method: 'POST', headers: cabeceras(), body: JSON.stringify({ email: correo, password: clave })
+      });
+      if (!r.ok) throw new Error('login');
+      var d = await r.json();
+      token = d.access_token;
+      document.getElementById('login').style.display = 'none';
+      document.getElementById('panel').style.display = 'block';
+      cargar();
+    } catch (e) {
+      err.textContent = 'Correo o contraseña incorrectos.';
+    }
+  });
+
+  async function cargar() {
+    var lista = document.getElementById('lista');
+    var vacio = document.getElementById('vacio');
+    var filtro = document.getElementById('filtro').value;
+    lista.innerHTML = '';
+    vacio.textContent = 'Cargando...';
+    var url = SUPABASE_URL + '/rest/v1/tickets?select=*&order=creado.desc';
+    if (filtro) url += '&estado=eq.' + encodeURIComponent(filtro);
+    try {
+      var r = await fetch(url, { headers: cabeceras() });
+      if (!r.ok) throw new Error('carga');
+      var datos = await r.json();
+      vacio.textContent = datos.length ? '' : 'No hay tickets.';
+      datos.forEach(function (t) {
+        var div = document.createElement('div');
+        div.className = 'tarjeta';
+        var opciones = ESTADOS.map(function (e) {
+          return '<option' + (e === t.estado ? ' selected' : '') + '>' + e + '</option>';
+        }).join('');
+        var cita = (t.fecha_cita || '') + (t.hora_cita ? ' a las ' + t.hora_cita : '');
+        var tel = esc(t.telefono);
+        div.innerHTML =
+          '<div class="num">' + esc(t.numero) + ' · ' + esc(t.tipo) + '</div>' +
+          '<p><span class="etiqueta">Cliente:</span> ' + esc(t.nombre) + ' · <a href="https://wa.me/502' + tel.replace(/\D/g, '') + '">' + tel + '</a></p>' +
+          '<p><span class="etiqueta">Problema:</span> ' + esc(t.problema) + '</p>' +
+          '<p><span class="etiqueta">Atención:</span> ' + esc(t.modalidad) + (t.direccion ? ' · ' + esc(t.direccion) : '') + '</p>' +
+          '<p><span class="etiqueta">Cita:</span> ' + esc(cita) + '</p>' +
+          '<select data-id="' + t.id + '">' + opciones + '</select>';
+        div.querySelector('select').addEventListener('change', cambiarEstado);
+        lista.appendChild(div);
+      });
+    } catch (e) {
+      vacio.textContent = 'No se pudieron cargar los tickets.';
+    }
+  }
+
+  async function cambiarEstado(ev) {
+    var sel = ev.target;
+    try {
+      var r = await fetch(SUPABASE_URL + '/rest/v1/tickets?id=eq.' + sel.getAttribute('data-id'), {
+        method: 'PATCH', headers: cabeceras({ 'Prefer': 'return=minimal' }), body: JSON.stringify({ estado: sel.value })
+      });
+      if (!r.ok) throw new Error('update');
+    } catch (e) {
+      alert('No se pudo cambiar el estado. Intenta de nuevo.');
+      cargar();
+    }
+  }
+
+  document.getElementById('filtro').addEventListener('change', cargar);
+  document.getElementById('recargar').addEventListener('click', cargar);
+  document.getElementById('salir').addEventListener('click', function () { location.reload(); });
+</script>
+</body>
+</html>
